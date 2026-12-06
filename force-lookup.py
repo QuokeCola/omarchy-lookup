@@ -36,6 +36,7 @@ BTN_LEFT, ABS_X, ABS_Y, ABS_PRESSURE = 0x110, 0, 1, 0x18
 MULTI_FINGER = (0x14d, 0x14e, 0x14f, 0x148)   # BTN_TOOL_DOUBLETAP .. QUINTTAP
 CALIBRATE = "--calibrate" in sys.argv   # log presses only, never click or look up
 HERE = os.path.dirname(os.path.abspath(__file__))
+DICT_PATH = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "omarchy-force-lookup", "dict.sqlite")
 EVENT = struct.Struct("qqHHi")
 
 def log(*a): print(*a, file=sys.stderr, flush=True)
@@ -275,7 +276,12 @@ def do_lookup(db, pressed_at):
     emit({"type": "lookup", "found": bool(hit), "x": x, "y": y, "hl": box, **(hit or {"word": word})})
 
 def main():
-    db = sqlite3.connect(os.path.join(HERE, "data", "dict.sqlite"))
+    db = sqlite3.connect(":memory:")
+    db.execute("create table dict (word text primary key, phonetic text, definition text, translation text, exchange text)")
+    if os.path.exists(DICT_PATH):
+        db = sqlite3.connect("file:%s?mode=ro" % DICT_PATH, uri=True)
+    else:
+        log("force-lookup: no dictionary at %s - run setup.sh; every lookup will come back empty" % DICT_PATH)
     path = find_touchpad()
     fd = os.open(path, os.O_RDONLY)
     thunk = Thunk()

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "quokecola.force-lookup",
+  "name": "Force Lookup",
+  "version": "1.0.0",
+  "author": "quokecola",
+  "description": "Mac-style force-press dictionary lookup for pressure-sensing touchpads",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

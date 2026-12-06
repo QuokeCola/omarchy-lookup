@@ -4,12 +4,17 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Force-press lookup card. force-lookup.py does the sensing and the dictionary; this only draws.
-ShellRoot {
+// Omarchy shell service plugin: force-press lookup card.
+// force-lookup.py does the sensing and the dictionary; this only draws.
+Item {
     id: root
+    width: 0
+    height: 0
+    visible: false
+
+    property var shell: null
     readonly property int showMs: 9000        // card hides itself after this long
     readonly property int cardWidth: 380
-    readonly property bool demo: Quickshell.env("FORCE_LOOKUP_DEMO") === "1"
     property var entry: null                  // the lookup being shown
     property bool shown: false
     property var mark: null                   // word outline found when force-touch mode starts
@@ -37,11 +42,20 @@ ShellRoot {
 
     Process {
         running: true
-        command: root.demo
-            ? ["sh", "-c", "sleep 1; echo '{\"type\":\"mark\",\"hl\":{\"x\":672,\"y\":388,\"w\":58,\"h\":22}}'; echo '{\"type\":\"force\",\"p\":0.1,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.2,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.3,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"lookup\",\"found\":true,\"x\":700,\"y\":400,\"hl\":{\"x\":672,\"y\":388,\"w\":58,\"h\":22},\"word\":\"hinge\",\"phonetic\":\"hindʒ\",\"definition\":\"n. a joint that holds two parts together so that one can swing relative to the other\\nv. attach with a hinge\",\"translation\":\"n. 铰链, 关键, 枢纽\\nvt. 装铰链\\nvi. 靠铰链移动\",\"lemma\":\"\"}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.45,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.6,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.7,\"x\":700,\"y\":400}'; sleep 1.2; echo '{\"type\":\"force\",\"p\":1,\"x\":700,\"y\":400}'; echo '{\"type\":\"commit\"}'; sleep 30"]
-            : ["python3", Qt.resolvedUrl("force-lookup.py").toString().replace("file://", "")]
+        command: ["python3", Qt.resolvedUrl("force-lookup.py").toString().replace("file://", "")]
         stdout: SplitParser { onRead: line => root.handle(line) }
         stderr: SplitParser { onRead: line => console.log(line) }   // helper diagnostics into the shell log
+    }
+
+    // Scripted demo, no touchpad needed:  omarchy-shell quokecola.force-lookup demo
+    Process {
+        id: demoProc
+        command: ["sh", "-c", "sleep 1; echo '{\"type\":\"mark\",\"hl\":{\"x\":672,\"y\":388,\"w\":58,\"h\":22}}'; echo '{\"type\":\"force\",\"p\":0.1,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.2,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.3,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"lookup\",\"found\":true,\"x\":700,\"y\":400,\"hl\":{\"x\":672,\"y\":388,\"w\":58,\"h\":22},\"word\":\"hinge\",\"phonetic\":\"hindʒ\",\"definition\":\"n. a joint that holds two parts together so that one can swing relative to the other\\nv. attach with a hinge\",\"translation\":\"n. 铰链, 关键, 枢纽\\nvt. 装铰链\\nvi. 靠铰链移动\",\"lemma\":\"\"}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.45,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.6,\"x\":700,\"y\":400}'; sleep 0.15; echo '{\"type\":\"force\",\"p\":0.7,\"x\":700,\"y\":400}'; sleep 1.2; echo '{\"type\":\"force\",\"p\":1,\"x\":700,\"y\":400}'; echo '{\"type\":\"commit\"}'; sleep 1"]
+        stdout: SplitParser { onRead: line => root.handle(line) }
+    }
+    IpcHandler {
+        target: "quokecola.force-lookup"
+        function demo(): void { root.handle('{"type":"press"}'); demoProc.running = true }
     }
 
     Variants {
@@ -104,8 +118,9 @@ ShellRoot {
                     spacing: 8
                     Row {
                         spacing: 10
-                        Text { text: root.shownEntry ? (root.shownEntry.word || "—") : "Look up"; color: "#ffffff"; font.pixelSize: 20; font.bold: true }
+                        Text { textFormat: Text.PlainText; text: root.shownEntry ? (root.shownEntry.word || "—") : "Look up"; color: "#ffffff"; font.pixelSize: 20; font.bold: true }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.baseline: parent.children[0].baseline
                             visible: text !== ""
                             text: root.shownEntry && root.shownEntry.phonetic ? "/" + root.shownEntry.phonetic + "/" : ""
@@ -113,24 +128,28 @@ ShellRoot {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.shownEntry === null
                         width: parent.width; wrapMode: Text.Wrap
                         text: root.phase === "pending" ? "Release to look up" : "Press harder…"
                         color: "#9aa4af"; font.pixelSize: 14
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.shownEntry !== null && !root.shownEntry.found
                         width: parent.width; wrapMode: Text.Wrap
                         text: root.shownEntry && root.shownEntry.word ? "Not in the dictionary." : "No word here."
                         color: "#9aa4af"; font.pixelSize: 14
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: text !== ""
                         width: parent.width; wrapMode: Text.Wrap
                         text: root.shownEntry && root.shownEntry.found && root.shownEntry.lemma ? "form of " + root.shownEntry.lemma : ""
                         color: "#7dc4ff"; font.pixelSize: 13
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: text !== ""
                         width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 6; elide: Text.ElideRight
                         text: root.shownEntry && root.shownEntry.found ? root.shownEntry.translation : ""
@@ -138,6 +157,7 @@ ShellRoot {
                     }
                     Rectangle { visible: enDef.visible && enDef.text !== ""; width: parent.width; height: 1; color: "#30ffffff" }
                     Text {
+                        textFormat: Text.PlainText
                         id: enDef
                         visible: text !== ""
                         width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 6; elide: Text.ElideRight
