@@ -1,0 +1,3 @@
+# Sensel haptic touchpad (Dell XPS 14, 2C2F:0034): let the logged-in user open its raw HID node.
+# Used by force-lookup to fire a second haptic click at the deep-press point.
+SUBSYSTEM=="hidraw", KERNELS=="0018:2C2F:0034.*", TAG+="uaccess"
