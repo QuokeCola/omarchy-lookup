@@ -20,8 +20,9 @@ the force point, and shrinks away again if you let go before that.
 
 A force press does not click: the link is not followed and the selection stays. Ordinary clicks are
 untouched. The card opens beside the text and is joined to it: the text gets a box of the same dark
-glass, and a thin stripe runs from that box into the card, the three drawn as one shape. Text over
-several lines keeps a yellow marker instead of the box. Drag the card by its title row (the small bar
+glass, and a thin stripe runs from that box into the card, the three drawn as one shape with a thin
+light edge. Several lines of text get a box each, flowing together. Text that cannot be redrawn
+faithfully (more than 12 lines or 300 words) keeps a yellow marker instead of the box. Drag the card by its title row (the small bar
 at the top shows where); it follows the pointer with a little inertia and the stripe follows it. Click
 anywhere else or press Escape to close it.
 
