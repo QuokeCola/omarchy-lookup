@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<div id="card">
+  <header>
+    <div id="grip"></div>
+    <div id="titlerow"><span id="title"></span><span id="phonetic"></span></div>
+    <nav>
+      <div id="tabs"></div>
+      <a id="open" href="#" hidden>Open in new tab ↗</a>
+    </nav>
+  </header>
+  <section id="dict">
+    <div id="inner">
+      <div id="note" hidden></div>
+      <div id="main" hidden></div>
+      <hr id="rule" hidden>
+      <div id="more" hidden></div>
+    </div>
+  </section>
+  <section id="web" hidden>
+    <iframe id="page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    <div id="loading" hidden><span class="spin"></span></div>
+    <div id="failed" hidden>This page can't be shown here.</div>
+  </section>
+</div>
+<script src="card.js"></script>
+</body>
+</html>

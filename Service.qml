@@ -17,10 +17,10 @@ Item {
     readonly property int webWidth: 760       // card size with a web page in it (Search tab, link preview), shrunk to fit the screen
     readonly property int webHeight: 560
     readonly property int headerH: 82         // title + tabs above the web page
-    readonly property string searchUrl: "https://duckduckgo.com/?q="
+    readonly property string searchUrl: "https://www.google.com/search?q="
     property var entry: null                  // the lookup being shown
     property bool shown: false
-    property var mark: null                   // word outline found when force-touch mode starts
+    property var marks: []                    // what is being looked up: one box for a word, one per line for a selection
     property bool committed: false            // the press went deep: open the card
     // peek: growing with force (word may already be marked) -> pending: deep, word not known yet -> result
     readonly property string phase: !committed ? "peek" : entry ? "result" : "pending"
@@ -38,7 +38,7 @@ Item {
     property rect cardRect: Qt.rect(0, 0, 0, 0)   // where the card is, global coordinates (set by the window showing it)
     property bool hovered: false
 
-    function dismiss() { shown = false; entry = null; mark = null; committed = false; progress = 0; tab = "dict"; failedKey = "" }
+    function dismiss() { shown = false; entry = null; marks = []; committed = false; progress = 0; tab = "dict"; failedKey = "" }
     function handle(line) {
         let m
         try { m = JSON.parse(line) } catch (e) { return }
@@ -55,7 +55,7 @@ Item {
             if (m.kind === "link") tab = "link"; else if (tab === "link") tab = "dict"
         }
         else if (m.type === "commit") { committed = true; progress = 1 }
-        else if (m.type === "mark") { mark = m.hl }
+        else if (m.type === "mark") { marks = m.hls || (m.hl ? [m.hl] : []) }
         else if (m.type === "cancel") { dismiss() }
     }
     Timer { interval: root.showMs; running: root.shown && root.committed && root.tab === "dict" && !root.hovered; onTriggered: root.dismiss() }
@@ -146,18 +146,18 @@ Item {
                 value: Qt.rect(win.modelData.x + card.x, win.modelData.y + card.y, card.width, root.webMode ? card.web.h : card.height) }
             Binding { target: root; property: "hovered"; when: win.visible; value: hover.hovered }
 
-            Rectangle {   // yellow marker over the word that was found
-                readonly property var hl: root.mark || (root.entry ? (root.entry.hl || null) : null)   // from the moment force-touch mode starts
-                visible: hl !== null && !root.webMode
-                scale: visible ? 1 : 0.6
-                Behavior on scale { SpringAnimation { spring: 6; damping: 0.3 } }
-                x: hl ? hl.x - win.modelData.x - 3 : 0
-                y: hl ? hl.y - win.modelData.y - 2 : 0
-                width: hl ? hl.w + 6 : 0
-                height: hl ? hl.h + 4 : 0
-                color: "#73ffd60a"
-                border { color: "#ccffd60a"; width: 1 }
-                radius: 0
+            Repeater {   // yellow marker over what was found, from the moment force-touch mode starts
+                model: root.webMode ? [] : root.marks
+                Rectangle {
+                    required property var modelData
+                    x: modelData.x - win.modelData.x - 3
+                    y: modelData.y - win.modelData.y - 2
+                    width: modelData.w + 6
+                    height: modelData.h + 4
+                    color: "#73ffd60a"
+                    border { color: "#ccffd60a"; width: 1 }
+                    radius: 0
+                }
             }
 
             Rectangle {

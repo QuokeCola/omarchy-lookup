@@ -1,0 +1,2 @@
+/* the word or link a force press picked */
+::highlight(force-lookup-mark) { background-color: rgba(255, 214, 10, 0.45); }
