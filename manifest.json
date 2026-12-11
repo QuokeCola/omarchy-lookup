@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "quokecola.force-lookup",
-  "name": "Force Lookup",
-  "version": "2.0.0",
+  "id": "quokecola.lookup",
+  "name": "Lookup!",
+  "version": "2.1.0",
   "author": "quokecola",
   "description": "Force-press service for pressure-sensing touchpads: tells apps (such as the bundled Chrome extension) when a press goes deep",
   "kinds": [

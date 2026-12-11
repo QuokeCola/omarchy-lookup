@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lookup! settings</title>
+<link rel="icon" href="icons/icon32.png">
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 18%, transparent); --soft: color-mix(in srgb, currentColor 7%, transparent);
+          --amber: #e0a100; --green: #1faa59; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 40px 24px 60px; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 28px; display: flex; align-items: center; gap: 12px; }
+  h1 img { width: 36px; height: 36px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; margin: 34px 0 12px; }
+  label { display: block; font-weight: 600; margin: 0 0 6px; }
+  select, input[type=url] { font: inherit; width: 100%; box-sizing: border-box; padding: 7px 9px; }
+  .field { margin-bottom: 20px; }
+  .hint { opacity: 0.7; font-size: 13px; margin: 6px 0 0; }
+  #custom { margin-top: 8px; }
+  #bad, #off { color: #d33; opacity: 1; }
+  #saved { position: fixed; right: 20px; bottom: 18px; opacity: 0; transition: opacity 0.2s; font-size: 13px; padding: 6px 12px; border-radius: 8px; background: var(--soft); }
+  #saved.on { opacity: 0.9; }
+
+  #try { border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 14px; margin-bottom: 22px; user-select: none; }
+  #status { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 26px; }
+  #lamp { width: 16px; height: 16px; border-radius: 50%; background: var(--line); transition: background 0.12s, box-shadow 0.12s; flex: none; }
+  #try.force #lamp { background: var(--green); box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 30%, transparent); }
+  #try.force #state { color: var(--green); }
+  #count { margin-left: auto; font-weight: 400; opacity: 0.7; font-size: 13px; }
+  #meter { position: relative; height: 14px; border-radius: 7px; background: var(--soft); margin: 30px 0 34px; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 7px; background: color-mix(in srgb, currentColor 45%, transparent); }
+  #try.peek #fill { background: var(--amber); }
+  #try.deep #fill, #try.force #fill { background: var(--green); }
+  .tick { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: currentColor; opacity: 0.55; }
+  .tick span { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11.5px; white-space: nowrap; }
+  .tick.up span { bottom: 100%; padding-bottom: 2px; }
+  .tick.down span { top: 100%; padding-top: 2px; }
+  #tpeek { background: var(--amber); opacity: 1; } #tdeep { background: var(--green); opacity: 1; }
+  .slide { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; }
+  .slide label { grid-column: 1 / 3; margin: 0; }
+  .slide input { width: 100%; margin: 0; }
+  .slide output { font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+  .slide .hint { grid-column: 1 / 3; margin-top: 2px; }
+  h3 { font-size: 16px; margin: 28px 0 12px; }
+  .part.unused { opacity: 0.45; }
+  .part.unused h3::after { content: " (not used)"; font-weight: 400; font-size: 13px; }
+  button { font: inherit; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1><img src="icons/icon128.png" alt="">Lookup! settings</h1>
+
+<h2>Lookup</h2>
+<div class="field">
+  <label for="lang">Dictionary language</label>
+  <select id="lang"></select>
+  <p class="hint">Words are explained and selections translated in this language. The offline dictionary has Chinese (Simplified) and English; any other language is fetched from Google Translate, also for single words.</p>
+</div>
+<div class="field">
+  <label for="search">Search engine</label>
+  <select id="search"></select>
+  <input id="custom" type="url" placeholder="https://example.com/search?q=%s" spellcheck="false" hidden>
+  <p class="hint" id="customhint" hidden>The address of a search, with %s where the text goes.</p>
+  <p class="hint" id="bad" hidden>Needs to start with http:// or https:// and contain %s. Google is used until it does.</p>
+</div>
+
+<h2>Trigger</h2>
+<div class="field">
+  <label for="trigger">The card opens on</label>
+  <select id="trigger"></select>
+  <p class="hint">A force press needs a pressure-sensing touchpad and the Lookup! service. A long press needs neither: hold the click still on a word, a selection or a link.</p>
+</div>
+
+<div id="forcepart" class="part">
+<h3>Force press</h3>
+<p class="hint" id="off" hidden>The force-press service is not answering, so these cannot be shown or changed. Is the Lookup! plugin enabled in Omarchy? A long press works without it.</p>
+<div id="force">
+  <div id="try">
+    <div id="status"><span id="lamp"></span><span id="state">Press the touchpad to try</span><span id="count"></span></div>
+    <div id="meter">
+      <div id="fill"></div>
+      <div class="tick up" id="tclick"><span>click</span></div>
+      <div class="tick down" id="tpeek"><span>preview</span></div>
+      <div class="tick up" id="tdeep"><span>force click</span></div>
+    </div>
+    <p class="hint">The bar is how hard you are pressing, compared with the click that started the press. The light turns green when a force click triggers. Nothing opens on this page.</p>
+  </div>
+  <div class="field slide">
+    <label for="deep">Force click at</label>
+    <input id="deep" type="range" min="1.5" max="4" step="0.05"><output id="deepv"></output>
+  </div>
+  <div class="field slide">
+    <label for="peek">Preview starts at</label>
+    <input id="peek" type="range" min="1.1" max="2.5" step="0.05"><output id="peekv"></output>
+    <p class="hint">Both are multiples of the pressure of the click itself: lower is easier to trigger. The preview point always stays below the force click.</p>
+  </div>
+  <div class="field slide">
+    <label for="delay">Delay</label>
+    <input id="delay" type="range" min="0.1" max="1" step="0.05"><output id="delayv"></output>
+    <p class="hint">A force click only triggers once the press has lasted this long, so a quick hard tap stays a normal click.</p>
+  </div>
+  <p><button id="reset">Reset force press to defaults</button></p>
+</div>
+</div>
+
+<div id="holdpart" class="part">
+<h3>Long press</h3>
+<div class="field slide">
+  <label for="hold">Hold time</label>
+  <input id="hold" type="range" min="0.3" max="1.5" step="0.05"><output id="holdv"></output>
+  <p class="hint">How long the click is held before the card opens. The card starts to show after 40% of this time; letting go or moving the pointer more than 8 px before the end leaves an ordinary click or drag. Try it on any web page.</p>
+</div>
+</div>
+</main>
+<span id="saved">Saved. Applies to the next lookup.</span>
+<script src="settings.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

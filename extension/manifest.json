@@ -1,14 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Force Lookup",
-  "version": "2.0.0",
-  "description": "Force-press a word, a selection or a link to look it up, translate it, search it or preview it. Needs the force-press service from omarchy-force-lookup.",
+  "name": "Lookup!",
+  "version": "2.1.0",
+  "description": "Force-press a word, a selection or a link to look it up, translate it, search it or preview it. Needs the force-press service from omarchy-lookup.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmg7P7zUyJJsnRLRqL0X+GVW/NeFqt4bmXEEE5kPE5GFwbVglBXiYWW0qnBIvu/BIuJGiXd8T+aoYX1lMhFO7A7qJ8U+kMW6pnOou6W32FY3uz/Rw+GAjtguNqw5gKmrY9DDtmA8aYso47ajyfiIYQAlSTYA8QfBbgns1Kov/dTfYwRA7J0NPq4AYgIkHXRwGf/c6h/wafhMxq6yMrBTPszOoyThxC3i6Jl5Yx/K8jiCG8Gm3iCcSNgwjXeDczXhw+fH3XA7ihVyYMuG2QXBqrMA9sV1yHcCzHWudMNJhWsl8Qcytt35f109QGJava9akpKnC188w+WZyz9FCeyQzPwIDAQAB",
   "permissions": ["storage", "declarativeNetRequest", "webNavigation"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_title": "Lookup! options", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
   "content_scripts": [
-    { "matches": ["<all_urls>"], "js": ["content.js"], "css": ["content.css"], "all_frames": true, "match_about_blank": true, "run_at": "document_start" }
+    { "matches": ["<all_urls>"], "js": ["settings.js", "content.js"], "css": ["content.css"], "all_frames": true, "match_about_blank": true, "run_at": "document_start" }
   ],
   "web_accessible_resources": [
     { "resources": ["card.html"], "matches": ["<all_urls>"] }

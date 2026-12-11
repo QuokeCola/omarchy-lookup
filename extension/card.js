@@ -7,7 +7,6 @@
                                              // (the content script's resize takes 300), so loading does not fight the animation
   const FADE_OUT = 120;                      // ms: a shown web page fades away before the card leaves it (#page transition in card.css)
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const SEARCH_URL = "https://www.google.com/search?q=";
   const WORD_RE = /^\p{L}[\p{L}\p{M}'’\-]*$/u;
 
   let data = {};
@@ -30,6 +29,7 @@
   $("title").classList.toggle("small", !!link || !isWord);
 
   let tab = "", want = "", me = null, lastTried = "", dictLoaded = false;
+  let lang = ForceLookupSettings.LANG, searchUrl = ForceLookupSettings.ENGINES[ForceLookupSettings.SEARCH][1];   // until the options are read
 
   // While the press is still on its way to the force point the card is only a preview of itself: nothing
   // is sent to the network (translation, web pages) until the content script says the press went deep.
@@ -84,7 +84,7 @@
     $("card").style.width = web ? "" : CARD_W + "px";      // fixed, so the text can be measured before the frame has a size
     $("dict").hidden = web; $("web").hidden = !web; $("open").hidden = !web;
     if (web) {
-      const url = name === "link" ? link : SEARCH_URL + encodeURIComponent(text);
+      const url = name === "link" ? link : searchUrl.replace("%s", () => encodeURIComponent(text));
       waitFor(url);
       $("page").src = "about:blank";
       committed.then(() => { if (tab === name) loadTimer = setTimeout(() => { if (tab === name) load(url); }, LOAD_DELAY); });
@@ -108,8 +108,16 @@
       if (d.found) {
         $("phonetic").textContent = d.phonetic ? "/" + d.phonetic + "/" : "";
         set("note", d.lemma && d.lemma.toLowerCase() !== text.toLowerCase() ? "form of " + d.lemma : "");
-        set("main", d.translation || d.definition);
-        set("more", d.translation ? d.definition : "");
+        // The offline dictionary has Chinese (Simplified) translations and English definitions. Another language
+        // is fetched, and shown above the English definition; if that fails the definition stands alone.
+        let main = lang === "zh-CN" ? d.translation : "";
+        if (lang !== "zh-CN" && lang !== "en") {
+          set("main", "Translating…"); set("more", d.definition); $("rule").hidden = $("more").hidden; size();
+          await committed;
+          main = (await ask({ type: "translate", text })).text || "";
+        }
+        set("main", main || d.definition || d.translation);
+        set("more", main ? d.definition : "");
         $("rule").hidden = $("more").hidden;
         return size();
       }
@@ -147,5 +155,5 @@
 
   addEventListener("resize", size);
   new ResizeObserver(() => { if (tab === "dict") size(); }).observe($("inner"));    // late layout changes (fonts, long entries)
-  show(tabs[0][0]);
+  ForceLookupSettings.read().then(v => { lang = v.lang; searchUrl = v.searchUrl; }).finally(() => show(tabs[0][0]));
 })();

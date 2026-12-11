@@ -1,11 +1,11 @@
+importScripts("settings.js");        // the language chosen on the options page
+
 // Talks to the force-press service on this machine, fetches translations, and lets the card show web pages.
 const DEFAULT_PORT = 47613;          // force-service.py; chrome.storage.local "port" overrides it
 const PRESS_TIMEOUT = 6000;          // ms; the service answers within 5 s
 const DEFINE_TIMEOUT = 2000;         // ms
 const TRANSLATE_TIMEOUT = 6000;      // ms
-const TRANSLATE_TO = "zh-CN";        // text is translated into this language...
-const TRANSLATE_BACK = "en";         // ...unless it is already mostly Chinese, Japanese or Korean, then into this one
-const CJK_SHARE = 0.3;               // "mostly": more than this share of the characters
+const TRANSLATE_BACK = "en";         // text already in the chosen language is translated into this one instead
 const TEXT_MAX = 1000;               // characters sent for translation
 
 async function service(path, body, ms) {
@@ -17,17 +17,24 @@ async function service(path, body, ms) {
   return r.json();
 }
 
-async function translate(text) {
-  text = String(text || "").slice(0, TEXT_MAX);
-  const cjk = Array.from(text).filter(c => /[぀-鿿가-힯]/.test(c)).length;
-  const to = cjk > CJK_SHARE * text.length ? TRANSLATE_BACK : TRANSLATE_TO;
+async function google(text, to) {
   const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" + to + "&q=" + encodeURIComponent(text);
   const r = await fetch(url, { signal: AbortSignal.timeout(TRANSLATE_TIMEOUT), credentials: "omit" });
   if (!r.ok) throw new Error("translate answered " + r.status);
   const data = await r.json();
   const out = (data[0] || []).map(seg => (seg && typeof seg[0] === "string" ? seg[0] : "")).join("");
   if (!out) throw new Error("empty translation");
-  return out;
+  return { out, from: typeof data[2] === "string" ? data[2].toLowerCase() : "" };
+}
+
+// Into the language chosen on the options page. Text Google finds to be in that language already is
+// translated into English instead (asked a second time); English text with English chosen comes back as it is.
+async function translate(text) {
+  text = String(text || "").slice(0, TEXT_MAX);
+  const { lang } = await ForceLookupSettings.read();
+  const first = await google(text, lang);
+  if (lang !== TRANSLATE_BACK && first.from === lang.toLowerCase()) return (await google(text, TRANSLATE_BACK)).out;
+  return first.out;
 }
 
 // One press, followed live: the page opens a port, the service's stream of {"p": progress} lines and the final
@@ -97,6 +104,9 @@ const FRAME_RULE = {
 const installRule = () => chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [FRAME_RULE.id], addRules: [FRAME_RULE] });
 chrome.runtime.onInstalled.addListener(installRule);
 chrome.runtime.onStartup.addListener(installRule);
+
+// The toolbar button opens the options.
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 // A link clicked inside the card's page is started by that page, not by the card, so a site that forbids
 // framing blocks it. Tell the card, which loads the address itself. Every card hears this; only the one that

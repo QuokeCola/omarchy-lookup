@@ -13,6 +13,9 @@
   const POP_FROM = 0.92;               // it grows from this scale, out of the pointer, when there was no build-up to follow
   const PEEK_FROM = 0.5, PEEK_TO = 0.9;   // while the pressure climbs the card grows from this scale to this one...
   const PEEK_FADE = 0.25;              // ...and from this opacity to solid
+  const HOLD_PEEK = 0.4;               // long press: the card starts to show after this share of the hold time
+  const HOLD_MOVE = 8;                 // px: a long press ends when the pointer travels further than this (a drag, a selection)
+  const HOLD_STEP = 30;                // ms between steps of the long press's growing card
   const FOLLOW = 70;                   // ms: smoothing between pressure updates
   const POP_EASE = "cubic-bezier(0.34, 1.45, 0.64, 1)";   // the pop at the force point overshoots a little
   const RESIZE = 300;                  // ms: the card changing size (entry arrives, switching to a web page)
@@ -674,6 +677,17 @@
   window.addEventListener("keydown", e => { if (e.key === "Escape" && card) closeCard(false); }, true);
   window.addEventListener("pagehide", () => closeCard(true));
 
+  // What opens the card, as chosen on the settings page: a force press (asked of the service), a long press
+  // (timed here, so it needs no service and no special touchpad), or either.
+  let trigger = ForceLookupSettings.TRIGGER, holdMs = ForceLookupSettings.HOLD_MS, holdTimer = 0, holdAt = null;
+  const readSettings = () => ForceLookupSettings.read().then(v => { trigger = v.trigger; holdMs = v.holdMs; });
+  readSettings();
+  try { chrome.storage.onChanged.addListener(readSettings); } catch (err) { /* extension reloaded under this page */ }
+  const endHold = () => { clearInterval(holdTimer); holdTimer = 0; holdAt = null; };
+  window.addEventListener("mousemove", e => {
+    if (holdAt && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > HOLD_MOVE) holdAt.moved();
+  }, true);
+
   window.addEventListener("mousedown", e => {
     if (!e.isTrusted) return;
     const onCard = card && e.composedPath().includes(card.host);
@@ -681,6 +695,7 @@
     if (e.button !== 0 || onCard) return;                                   // a press on the card looks nothing up
     const mine = ++seq;
     saved = null; swallow = 0;
+    endHold();
     if (live) { try { live.disconnect(); } catch (err) { /* already closed */ } live = null; }
     let target = null, restore = { clear: true };
     try {
@@ -691,25 +706,54 @@
     } catch (err) { /* odd page: nothing to look up */ }
     if (!target) return;                                                    // nothing here: the service is not even asked
     const x = e.clientX, y = e.clientY;
-    let port, done = false;
-    try { port = chrome.runtime.connect({ name: "press" }); } catch (err) { return; }      // extension reloaded under this page
-    live = port;
+    // Each way of triggering reports how far along it is (0 to 1) and then yes or no. The card follows whichever
+    // is further along, opens for good at the first yes, and goes away when none is left that could say yes.
+    const useForce = trigger !== "hold", useHold = trigger !== "force";
+    let done = false, pForce = 0, pHold = 0, forceOn = useForce, holdOn = useHold;
     const letGo = () => { if (card && card.peek) closeCard(false); };
-    port.onMessage.addListener(m => {
+    const grow = () => {
+      if (done || mine !== seq || calm || released === mine) return;
+      const p = Math.max(pForce, pHold);
+      if (!card) { if (p <= 0) return; openCard(target, x, y, true); }
+      if (card.peek) { card.p = p; follow(); }
+    };
+    const yes = () => {
       if (done || mine !== seq) return;
-      if (typeof m.p === "number") {                                        // the pressure is climbing: the card follows it
-        if (calm || released === mine) return;
-        if (!card) { if (m.p <= 0) return; openCard(target, x, y, true); }
-        if (card.peek) { card.p = m.p; follow(); }
-      } else if ("force" in m) {
-        done = true;
-        if (m.force && released !== mine) {                                 // deep: no click, keep the selection, open for good
-          swallow = mine; saved = restore;
-          if (card && card.peek) pop(); else openCard(target, x, y, false);
-        } else letGo();                                                     // an ordinary click, or already let go
+      done = true; endHold();
+      if (released !== mine) {                                              // no click, keep the selection, open for good
+        swallow = mine; saved = restore;
+        if (card && card.peek) pop(); else openCard(target, x, y, false);
+      } else letGo();                                                       // already let go
+    };
+    const no = which => {
+      if (done || mine !== seq) return;
+      if (which === "force") { forceOn = false; pForce = 0; } else { holdOn = false; pHold = 0; endHold(); }
+      if (forceOn || holdOn) return grow();                                 // the other way may still say yes
+      done = true; letGo();                                                 // an ordinary click
+    };
+    if (useForce) {
+      let port;
+      try { port = chrome.runtime.connect({ name: "press" }); } catch (err) { port = null; }     // extension reloaded under this page
+      if (!port) { forceOn = false; if (!useHold) return; }
+      else {
+        live = port;
+        port.onMessage.addListener(m => {
+          if (typeof m.p === "number") { if (forceOn) { pForce = m.p; grow(); } }                 // the pressure is climbing
+          else if ("force" in m) { if (m.force) yes(); else no("force"); }
+        });
+        port.onDisconnect.addListener(() => { void chrome.runtime.lastError; no("force"); });
       }
-    });
-    port.onDisconnect.addListener(() => { void chrome.runtime.lastError; if (!done && mine === seq) letGo(); });
+    }
+    if (useHold) {
+      const t0 = performance.now(), from = holdMs * HOLD_PEEK;
+      holdAt = { x, y, moved: () => no("hold") };
+      holdTimer = setInterval(() => {
+        if (done || mine !== seq || released === mine) return endHold();
+        const t = performance.now() - t0;
+        if (t >= holdMs) return yes();
+        pHold = Math.max(0, (t - from) / (holdMs - from)); grow();
+      }, HOLD_STEP);
+    }
   }, true);
 
   function putBack() {
@@ -726,6 +770,7 @@
   window.addEventListener("mouseup", e => {
     if (e.button !== 0) return;
     released = seq;
+    endHold();
     if (card && card.peek) closeCard(false);         // let go before the force point
     if (!swallow || swallow !== seq) return;
     setTimeout(() => { putBack(); swallow = 0; }, 0);    // after the browser has collapsed the selection and sent the click

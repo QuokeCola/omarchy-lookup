@@ -1,4 +1,4 @@
-# omarchy-force-lookup
+# Lookup! (omarchy-lookup)
 
 A Mac-style force-press "Look Up" for Linux laptops with a pressure-sensing touchpad.
 
@@ -33,14 +33,14 @@ English words, with English definitions and Chinese translations from
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/QuokeCola/omarchy-force-lookup.git --enable
-~/.config/omarchy/plugins/quokecola.force-lookup/setup.sh    # downloads ECDICT, builds the 62 MB database
+omarchy plugin add https://github.com/QuokeCola/omarchy-lookup.git --enable
+~/.config/omarchy/plugins/quokecola.lookup/setup.sh    # downloads ECDICT, builds the 62 MB database
 ```
 
 Then, in Chrome (or another Chromium browser):
 
 1. Open `chrome://extensions` and switch on **Developer mode**
-2. **Load unpacked** and pick `~/.config/omarchy/plugins/quokecola.force-lookup/extension`
+2. **Load unpacked** and pick `~/.config/omarchy/plugins/quokecola.lookup/extension`
 3. Reload the tabs that were already open
 
 Requirements: Omarchy 4.6+, Python 3, read access to the touchpad's `/dev/input/event*` node, and a
@@ -83,13 +83,35 @@ Thresholds and the port are constants at the top of `force-service.py`.
   from the network.
 - Nothing about the page is sent to the service, only the question.
 - Single words come from the service's local dictionary. Selections, and words the dictionary does not
-  have, are translated with Google Translate's public endpoint (to Chinese, or to English when the text
-  is mostly Chinese, Japanese or Korean): that text leaves the machine, only after a force press.
-- **Search** loads Google and **Preview** loads the link in a frame inside the card, only when shown.
+  have, are translated with Google Translate's public endpoint into the language you chose (into English
+  when the text is already in that language): that text leaves the machine, only after a force press.
+  With a language other than Chinese (Simplified) or English chosen, single words are sent there too.
+- **Search** loads the search engine you chose and **Preview** loads the link in a frame inside the card, only when shown.
   Sites that forbid being framed are shown anyway: the extension removes those two response headers,
   only for pages its own card loads. The frame cannot navigate the tab or start downloads.
 
-Languages, search engine and sizes are constants at the top of `background.js`, `card.js` and `content.js`.
+## Settings
+Click the eyes in Chrome's toolbar (or `chrome://extensions` → Lookup! → Details → Extension options). It
+opens a page of its own:
+
+- **Dictionary language**: the language words are explained in and selections are translated into.
+  Chinese (Simplified) is the default. The offline dictionary only has Chinese (Simplified) translations
+  and English definitions; for any other language the word is fetched from Google Translate and shown
+  above the English definition.
+- **Search engine**: Google (default), Bing, DuckDuckGo, Brave Search, Baidu, or any address with `%s`
+  where the text goes.
+- **Trigger**: what opens the card. *Force press* (default) needs the pressure-sensing touchpad and the
+  service. *Long press* needs neither: hold the click still on a word, a selection or a link, so it also
+  works with an ordinary touchpad or a mouse. *Either* takes whichever comes first.
+- **Force press**: how hard a force click is (default 2.2 times the pressure of the click itself), where
+  the preview starts (default 1.25 times) and the delay before it can trigger (default 0.3 s). A live bar
+  shows how hard you are pressing and a light turns green when a force click triggers, so you can try the
+  values. They are kept by the service in `~/.config/omarchy-lookup/config.json` and apply to every app
+  that asks it.
+- **Long press**: the hold time (default 0.6 s, 0.3 to 1.5 s). Letting go, or moving the pointer more than
+  8 px, before the end leaves an ordinary click or drag.
+
+Sizes and timings are constants at the top of `card.js` and `content.js`.
 
 ## Limits
 
